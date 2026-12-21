@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import {
   ArrowRight,
   BookOpen,
@@ -53,23 +54,11 @@ function App() {
     setIsLoading(true)
 
     try {
-      const response = await axios.post("https://your-campus-buddy-backend.onrender.com/api/roadmap", {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          target_role: role,
-          current_skills: skills,
-        }),
+      const response = await axios.post('/api/roadmap', {
+        target_role: role,
+        current_skills: skills,
       })
-      const result = await response.json().catch(() => null)
-
-      if (!response.ok) {
-        const detail =
-          typeof result?.detail === 'string' ? result.detail : null
-        throw new Error(
-          detail || 'Campus Buddy could not generate a roadmap. Please try again.',
-        )
-      }
+      const result = response.data
 
       if (typeof result?.roadmap !== 'string' || !result.roadmap.trim()) {
         throw new Error('The API returned an empty roadmap. Please try again.')
@@ -77,13 +66,22 @@ function App() {
 
       setRoadmap(result.roadmap)
     } catch (requestError) {
-      setError(
-        requestError instanceof TypeError
-          ? 'Could not reach the Campus Buddy API. Check that the backend is running, then try again.'
-          : requestError instanceof Error
+      if (axios.isAxiosError(requestError)) {
+        const detail = requestError.response?.data?.detail
+        setError(
+          typeof detail === 'string'
+            ? detail
+            : requestError.response
+              ? 'Campus Buddy could not generate a roadmap. Please try again.'
+              : 'Could not reach the Campus Buddy API. Check that the backend is running, then try again.',
+        )
+      } else {
+        setError(
+          requestError instanceof Error
             ? requestError.message
             : 'Something went wrong while generating your roadmap.',
-      )
+        )
+      }
     } finally {
       setIsLoading(false)
     }
