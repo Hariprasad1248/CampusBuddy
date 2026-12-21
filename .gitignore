@@ -1,0 +1,18 @@
+# Secrets (VERY IMPORTANT - never push API keys!)
+.env
+backend/.env
+
+# Python virtual environment & cache
+venv/
+backend/venv/
+__pycache__/
+*.pyc
+
+# Node modules & build output
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# OS / Editor files
+.vscode/
+.DS_Store
