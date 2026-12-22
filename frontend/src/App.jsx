@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import './App.css'
 
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') ?? ''
+
 const steps = [
   {
     number: '01',
@@ -54,7 +56,7 @@ function App() {
     setIsLoading(true)
 
     try {
-      const response = await axios.post('/api/roadmap', {
+      const response = await axios.post(`${apiBaseUrl}/api/roadmap`, {
         target_role: role,
         current_skills: skills,
       })
