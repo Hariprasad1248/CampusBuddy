@@ -1,6 +1,9 @@
 # Secrets (VERY IMPORTANT - never push API keys!)
 .env
 backend/.env
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
 
 # Python virtual environment & cache
 venv/
