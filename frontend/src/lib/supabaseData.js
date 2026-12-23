@@ -118,6 +118,12 @@ export async function clearGuestCloudData() {
   const user = await getGuestUser(client, false)
   if (!user) return
 
+  const assessmentResult = await client
+    .from('placement_assessments')
+    .delete()
+    .eq('user_id', user.id)
+  if (assessmentResult.error) throw assessmentResult.error
+
   const roadmapResult = await client
     .from('learning_roadmaps')
     .delete()
@@ -131,5 +137,20 @@ export async function clearGuestCloudData() {
   if (profileResult.error) throw profileResult.error
 
   const { error } = await client.auth.signOut()
+  if (error) throw error
+}
+
+export async function savePlacementAssessment(assessment) {
+  const client = await requireSupabase()
+  const user = await getGuestUser(client, true)
+  const { error } = await client.from('placement_assessments').insert({
+    user_id: user.id,
+    target_role: assessment.targetRole,
+    quiz_score: assessment.quizScore,
+    quiz_answers: assessment.quizAnswers,
+    mock_interview_question: assessment.mockQuestion,
+    mock_interview_answer: assessment.mockAnswer,
+    mock_interview_feedback: assessment.mockFeedback,
+  })
   if (error) throw error
 }

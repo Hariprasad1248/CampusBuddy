@@ -195,5 +195,44 @@ class ChatEndpointTests(unittest.TestCase):
         self.assertIn("GEMINI_API_KEY", response.json()["detail"])
 
 
+class PlacementEndpointTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(main.app)
+
+    def test_returns_profile_ready_quiz_questions(self):
+        response = self.client.post(
+            "/api/placement/quiz",
+            json={
+                "target_role": "Frontend developer",
+                "skills": "React, JavaScript",
+                "interests": "Web Development",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        questions = response.json()["questions"]
+        self.assertEqual(len(questions), 4)
+        self.assertTrue(all(len(question["options"]) == 4 for question in questions))
+        self.assertTrue(all(0 <= question["answer"] < 4 for question in questions))
+
+    def test_returns_fallback_mock_interview_feedback_without_gemini_key(self):
+        with patch.object(main, "client", None):
+            response = self.client.post(
+                "/api/placement/mock-interview",
+                json={
+                    "target_role": "Frontend developer",
+                    "skills": "React",
+                    "question": "Tell me about a project.",
+                    "answer": "I built a dashboard and used React components.",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        feedback = response.json()["feedback"]
+        self.assertIn("Strengths:", feedback)
+        self.assertIn("Gaps:", feedback)
+        self.assertIn("Improvement:", feedback)
+
+
 if __name__ == "__main__":
     unittest.main()

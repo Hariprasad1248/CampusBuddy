@@ -85,3 +85,41 @@ create policy "Users can delete their own roadmap"
     using ((select auth.uid()) = user_id);
 
 grant select, insert, update, delete on public.learning_roadmaps to authenticated;
+
+create table if not exists public.placement_assessments (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    target_role text not null,
+    quiz_score integer not null check (quiz_score between 0 and 100),
+    quiz_answers jsonb not null default '[]'::jsonb
+        check (jsonb_typeof(quiz_answers) = 'array'),
+    mock_interview_question text not null default '',
+    mock_interview_answer text not null default '',
+    mock_interview_feedback text not null default '',
+    created_at timestamptz not null default now()
+);
+
+alter table public.placement_assessments enable row level security;
+
+drop policy if exists "Users can read their own placement assessments"
+    on public.placement_assessments;
+create policy "Users can read their own placement assessments"
+    on public.placement_assessments for select
+    to authenticated
+    using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can create their own placement assessments"
+    on public.placement_assessments;
+create policy "Users can create their own placement assessments"
+    on public.placement_assessments for insert
+    to authenticated
+    with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own placement assessments"
+    on public.placement_assessments;
+create policy "Users can delete their own placement assessments"
+    on public.placement_assessments for delete
+    to authenticated
+    using ((select auth.uid()) = user_id);
+
+grant select, insert, delete on public.placement_assessments to authenticated;

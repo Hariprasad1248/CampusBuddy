@@ -14,7 +14,7 @@ load_dotenv()
 
 app = FastAPI(title="Campus Buddy API")
 
-allowed_origins = ["http://localhost:5173"]
+allowed_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 frontend_url = os.getenv("FRONTEND_URL")
 if frontend_url:
     allowed_origins.append(frontend_url)
@@ -53,6 +53,19 @@ class ChatRequest(BaseModel):
     skills: str = Field(default="", max_length=500)
     target_role: str = Field(default="", max_length=200)
     readiness_level: str = Field(default="", max_length=100)
+
+
+class PlacementQuizRequest(BaseModel):
+    target_role: str = Field(default="", max_length=200)
+    skills: str = Field(default="", max_length=500)
+    interests: str = Field(default="", max_length=500)
+
+
+class MockInterviewRequest(BaseModel):
+    target_role: str = Field(min_length=1, max_length=200)
+    skills: str = Field(default="", max_length=500)
+    answer: str = Field(min_length=1, max_length=4000)
+    question: str = Field(min_length=1, max_length=1000)
 
 
 STOP_WORDS = {
@@ -332,3 +345,90 @@ def answer_app_question(req: ChatRequest):
         f"User question: {req.question}"
     )
     return {"answer": _generate_ai_text(prompt)}
+
+
+@app.post("/api/placement/quiz")
+def get_placement_quiz(req: PlacementQuizRequest):
+    skills = _split_terms(req.skills)
+    skill_text = ", ".join(skills) or "the selected career skills"
+    role = req.target_role or "your selected career"
+
+    questions = [
+        {
+            "id": "fundamentals",
+            "question": f"Which approach is most useful when strengthening fundamentals for {role}?",
+            "options": [
+                "Memorize interview answers without building anything",
+                "Build small projects and explain the decisions made",
+                "Only watch tutorials",
+                "Avoid feedback until a final portfolio is complete",
+            ],
+            "answer": 1,
+            "topic": "Career fundamentals",
+        },
+        {
+            "id": "projects",
+            "question": "What makes a project more useful for placement preparation?",
+            "options": [
+                "A clear problem, implementation, trade-offs, and measurable result",
+                "A copied repository with no explanation",
+                "A large project with no README",
+                "A screenshot without source code",
+            ],
+            "answer": 0,
+            "topic": "Portfolio evidence",
+        },
+        {
+            "id": "interview",
+            "question": "A good way to answer an unfamiliar interview question is to:",
+            "options": [
+                "Guess silently",
+                "Immediately say it is impossible",
+                "State assumptions, reason step by step, and ask clarifying questions",
+                "Change the topic",
+            ],
+            "answer": 2,
+            "topic": "Interview approach",
+        },
+        {
+            "id": "skills",
+            "question": f"What is the strongest next step for improving evidence in {skill_text[:80]}?",
+            "options": [
+                "List the tools in a resume",
+                "Create an artifact that applies them to a real problem",
+                "Install every related tool",
+                "Depend only on course grades",
+            ],
+            "answer": 1,
+            "topic": "Skill evidence",
+        },
+    ]
+    return {"questions": questions}
+
+
+@app.post("/api/placement/mock-interview")
+def evaluate_mock_interview(req: MockInterviewRequest):
+    prompt = (
+        "Act as a supportive technical mock-interview reviewer for a college "
+        "student. Assess the student answer in 3 short sections: Strengths, "
+        "Gaps, and a concrete Improvement. Avoid claiming hiring certainty. "
+        "Return plain text, with at most 120 words.\n\n"
+        f"Career goal: {req.target_role}\n"
+        f"Relevant skills: {req.skills or 'Not provided'}\n"
+        f"Interview question: {req.question}\n"
+        f"Student answer: {req.answer}"
+    )
+    try:
+        return {"feedback": _generate_ai_text(prompt)}
+    except HTTPException as error:
+        if error.status_code == 503:
+            return {
+                "feedback": (
+                    "Strengths: You attempted the question and provided a structured "
+                    "starting point.\nGaps: The answer needs more concrete examples, "
+                    "trade-offs, and measurable outcomes.\nImprovement: Restate the "
+                    "problem, explain your approach, show the result, and discuss what "
+                    "you would improve."
+                )
+            }
+        raise

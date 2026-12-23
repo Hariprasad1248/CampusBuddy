@@ -27,6 +27,7 @@ import {
   loadGuestProfile,
   saveGuestProfile as saveGuestProfileToCloud,
   saveLearningRoadmap,
+  savePlacementAssessment,
 } from './lib/supabaseData'
 import './App.css'
 
@@ -45,6 +46,7 @@ const dashboardSections = [
   { id: 'peers', label: 'Peer matches', description: 'Explore sample collaborators with complementary skills.', icon: Users },
   { id: 'mentors', label: 'Mentor matches', description: 'Explore sample mentors aligned with your interests.', icon: GraduationCap },
   { id: 'opportunities', label: 'Opportunities', description: 'Discover sample events and challenges related to your skills.', icon: CalendarDays },
+  { id: 'placement', label: 'Placement readiness', description: 'Practice with a quick readiness quiz and mock interview.', icon: Check },
 ]
 
 const interestOptions = [
@@ -268,6 +270,15 @@ function App() {
     { role: 'assistant', text: 'Hi! Ask me how to use Campus Buddy or what to try next.' },
   ])
   const [isChatLoading, setIsChatLoading] = useState(false)
+  const [placementQuestions, setPlacementQuestions] = useState([])
+  const [placementAnswers, setPlacementAnswers] = useState({})
+  const [placementQuizScore, setPlacementQuizScore] = useState(null)
+  const [mockInterviewQuestion] = useState(
+    'Describe a project you built or would build to demonstrate the skills needed for your career goal.',
+  )
+  const [mockInterviewAnswer, setMockInterviewAnswer] = useState('')
+  const [mockInterviewFeedback, setMockInterviewFeedback] = useState('')
+  const [isPlacementLoading, setIsPlacementLoading] = useState(false)
   const peerMatches = demoPeers
     .map((candidate) => matchDemoProfile(
       { ...candidate, kind: 'peer' },
@@ -517,6 +528,103 @@ function App() {
     }
   }
 
+  async function openPlacementDashboard() {
+    setActiveDashboardSection('placement')
+    if (placementQuestions.length) return
+
+    setIsPlacementLoading(true)
+    try {
+      const response = await axios.post(`${apiBaseUrl}/api/placement/quiz`, {
+        target_role: targetRole,
+        skills: skills.join(', '),
+        interests: interests.join(', '),
+      })
+      if (!Array.isArray(response.data?.questions)) {
+        throw new Error('The placement quiz returned an unexpected response.')
+      }
+      setPlacementQuestions(response.data.questions)
+    } catch (placementError) {
+      setCloudSyncError(getRequestError(placementError, 'placement quiz'))
+    } finally {
+      setIsPlacementLoading(false)
+    }
+  }
+
+  async function handlePlacementQuizSubmit(event) {
+    event.preventDefault()
+    if (placementQuestions.some((question) => placementAnswers[question.id] === undefined)) {
+      setError('Answer all placement quiz questions before submitting.')
+      return
+    }
+
+    const correctAnswers = placementQuestions.filter(
+      (question) => placementAnswers[question.id] === question.answer,
+    ).length
+    const score = Math.round((correctAnswers / placementQuestions.length) * 100)
+    setPlacementQuizScore(score)
+    setError('')
+
+    try {
+      await savePlacementAssessment({
+        targetRole,
+        quizScore: score,
+        quizAnswers: placementQuestions.map((question) => ({
+          questionId: question.id,
+          selected: placementAnswers[question.id],
+          correct: question.answer,
+        })),
+        mockQuestion: mockInterviewQuestion,
+        mockAnswer: mockInterviewAnswer,
+        mockFeedback: mockInterviewFeedback,
+      })
+      setCloudSyncStatus('synced')
+    } catch (assessmentError) {
+      setCloudSyncStatus('error')
+      setCloudSyncError(`Quiz result saved locally, but Supabase sync failed: ${assessmentError.message}`)
+    }
+  }
+
+  async function handleMockInterviewSubmit(event) {
+    event.preventDefault()
+    if (!mockInterviewAnswer.trim()) {
+      setError('Add an answer before requesting mock-interview feedback.')
+      return
+    }
+
+    setIsPlacementLoading(true)
+    setError('')
+    try {
+      const response = await axios.post(`${apiBaseUrl}/api/placement/mock-interview`, {
+        target_role: targetRole || interests[0] || 'Campus Buddy placement goal',
+        skills: skills.join(', '),
+        question: mockInterviewQuestion,
+        answer: mockInterviewAnswer,
+      })
+      if (typeof response.data?.feedback !== 'string') {
+        throw new Error('The mock interview returned an unexpected response.')
+      }
+      setMockInterviewFeedback(response.data.feedback)
+
+      await savePlacementAssessment({
+        targetRole,
+        quizScore: placementQuizScore ?? 0,
+        quizAnswers: placementQuestions.map((question) => ({
+          questionId: question.id,
+          selected: placementAnswers[question.id],
+          correct: question.answer,
+        })),
+        mockQuestion: mockInterviewQuestion,
+        mockAnswer: mockInterviewAnswer,
+        mockFeedback: response.data.feedback,
+      })
+      setCloudSyncStatus('synced')
+    } catch (interviewError) {
+      setCloudSyncError(getRequestError(interviewError, 'mock interview'))
+    } finally {
+      setIsPlacementLoading(false)
+    }
+  }
+
   function startOver() {
     setScreen('welcome')
     setActiveDashboardSection('overview')
@@ -534,6 +642,11 @@ function App() {
     setSupabaseClientError('')
     setCloudSyncError('')
     setCloudSyncStatus('idle')
+    setPlacementQuestions([])
+    setPlacementAnswers({})
+    setPlacementQuizScore(null)
+    setMockInterviewAnswer('')
+    setMockInterviewFeedback('')
     setChatMessages([
       { role: 'assistant', text: 'Hi! Ask me how to use Campus Buddy or what to try next.' },
     ])
@@ -766,7 +879,10 @@ function App() {
                     aria-current={activeDashboardSection === section.id ? 'page' : undefined}
                     className={`mvp-dashboard-nav-link${activeDashboardSection === section.id ? ' active' : ''}`}
                     key={section.id}
-                    onClick={() => setActiveDashboardSection(section.id)}
+                    onClick={() => {
+                      if (section.id === 'placement') openPlacementDashboard()
+                      else setActiveDashboardSection(section.id)
+                    }}
                     type="button"
                   >
                     <SectionIcon size={17} />
@@ -1001,6 +1117,94 @@ function App() {
                     <OpportunityCard opportunity={opportunity} key={opportunity.title} />
                   ))}
                 </div>
+              </section>
+            )}
+
+            {activeDashboardSection === 'placement' && (
+              <section className="mvp-dashboard-section mvp-dashboard-module" aria-labelledby="placement-heading">
+                <div className="mvp-dashboard-heading">
+                  <span className="mvp-dashboard-heading-icon"><Check size={18} /></span>
+                  <div>
+                    <span className="mvp-card-kicker">PRACTICE FOR WHAT COMES NEXT</span>
+                    <h2 id="placement-heading">Placement readiness</h2>
+                  </div>
+                </div>
+                <p className="mvp-section-description">
+                  Use the short readiness quiz and a mock interview to find gaps before your next application.
+                </p>
+
+                {isPlacementLoading && placementQuestions.length === 0 && (
+                  <p className="mvp-roadmap-status" role="status">
+                    <LoaderCircle className="loading-icon" size={15} /> Preparing your quiz…
+                  </p>
+                )}
+
+                {placementQuestions.length > 0 && (
+                  <form className="mvp-placement-quiz" onSubmit={handlePlacementQuizSubmit}>
+                    {placementQuestions.map((question, index) => (
+                      <fieldset className="mvp-placement-question" key={question.id}>
+                        <legend>
+                          <span>{index + 1}</span>
+                          {question.question}
+                        </legend>
+                        <div className="mvp-placement-options">
+                          {question.options.map((option, optionIndex) => (
+                            <label key={option}>
+                              <input
+                                checked={placementAnswers[question.id] === optionIndex}
+                                name={question.id}
+                                onChange={() => setPlacementAnswers((answers) => ({
+                                  ...answers,
+                                  [question.id]: optionIndex,
+                                }))}
+                                type="radio"
+                              />
+                              {option}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                    {error && <p className="mvp-error" role="alert">{error}</p>}
+                    <div className="mvp-placement-actions">
+                      <button className="mvp-primary-button" type="submit">
+                        Submit readiness quiz <ArrowRight size={16} />
+                      </button>
+                      {placementQuizScore !== null && (
+                        <strong className="mvp-placement-score">
+                          {placementQuizScore}% quiz score
+                        </strong>
+                      )}
+                    </div>
+                  </form>
+                )}
+
+                <form className="mvp-mock-interview" onSubmit={handleMockInterviewSubmit}>
+                  <div className="mvp-result-card-title">
+                    <span className="mvp-result-title-icon"><MessageCircle size={18} /></span>
+                    <div>
+                      <h3>Practice interview answer</h3>
+                      <p>{mockInterviewQuestion}</p>
+                    </div>
+                  </div>
+                  <textarea
+                    maxLength={4000}
+                    onChange={(event) => setMockInterviewAnswer(event.target.value)}
+                    placeholder="Write a clear, concise answer..."
+                    value={mockInterviewAnswer}
+                  />
+                  {error && <p className="mvp-error" role="alert">{error}</p>}
+                  <button className="mvp-secondary-button" disabled={isPlacementLoading} type="submit">
+                    {isPlacementLoading ? (
+                      <><LoaderCircle className="loading-icon" size={16} /> Reviewing answer…</>
+                    ) : (
+                      <>Get mock-interview feedback <ArrowRight size={16} /></>
+                    )}
+                  </button>
+                  {mockInterviewFeedback && (
+                    <pre className="mvp-interview-feedback">{mockInterviewFeedback}</pre>
+                  )}
+                </form>
               </section>
             )}
           </div>

@@ -32,6 +32,12 @@ their own workspaces. The chatbot requires `GEMINI_API_KEY`. Peer/mentor
 matches and opportunities are clearly labeled sample data; the project does
 not yet have a real member directory or live event feed.
 
+The Placement readiness workspace includes a short career-preparation quiz and
+a mock-interview feedback flow. Quiz and mock-interview submissions are stored
+in the `placement_assessments` table for the current guest account. Gemini is
+preferred for interview feedback; a transparent local fallback is returned
+when the API key is not configured.
+
 ## Supabase data
 
 The frontend syncs the GitHub profile reference, interests, skills, readiness
@@ -47,6 +53,7 @@ Before using cloud sync, run
 Supabase SQL Editor. Then enable anonymous sign-ins in the Supabase Auth
 settings. The migration creates `profiles` and `learning_roadmaps`, enables
 row-level security, and restricts each authenticated guest to their own rows.
+It also creates `placement_assessments` for quiz and mock-interview history.
 Clearing the profile deletes these application records and signs out; it does
 not delete the underlying anonymous Auth user.
 
