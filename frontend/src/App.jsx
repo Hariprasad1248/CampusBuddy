@@ -16,6 +16,7 @@ import {
   Users,
   CalendarDays,
   Send,
+  House,
 } from 'lucide-react'
 import {
   getSupabaseClient,
@@ -40,6 +41,7 @@ const readinessAreas = [
 ]
 
 const dashboardSections = [
+  { id: 'home', label: 'Home', description: 'Your Campus Buddy workspace and next actions.', icon: House },
   { id: 'overview', label: 'Overview', description: 'Your career readiness snapshot and the next steps to focus on.', icon: Target },
   { id: 'learning', label: 'Personalized learning', description: 'A learning roadmap shaped around your goals, skills, and interests.', icon: BookOpen },
   { id: 'chat', label: 'Buddy chatbot', description: 'Get help finding your way around Campus Buddy.', icon: MessageCircle },
@@ -250,7 +252,7 @@ function App() {
   const [cloudSyncStatus, setCloudSyncStatus] = useState('idle')
   const [cloudSyncError, setCloudSyncError] = useState('')
   const [screen, setScreen] = useState(savedState.data ? 'dashboard' : 'welcome')
-  const [activeDashboardSection, setActiveDashboardSection] = useState('overview')
+  const [activeDashboardSection, setActiveDashboardSection] = useState('home')
   const [entryMode, setEntryMode] = useState('login')
   const [githubUsername, setGithubUsername] = useState(savedState.data?.githubUsername ?? '')
   const [leetcodeUrl, setLeetcodeUrl] = useState(savedState.data?.leetcodeUrl ?? '')
@@ -431,7 +433,7 @@ function App() {
         skills: skills.join(', '),
       })
       setReadiness(response.data)
-      setActiveDashboardSection('overview')
+      setActiveDashboardSection('home')
       setScreen('dashboard')
       const learningFocus = targetRole.trim() || interests[0]
       setTargetRole(learningFocus)
@@ -627,7 +629,7 @@ function App() {
 
   function startOver() {
     setScreen('welcome')
-    setActiveDashboardSection('overview')
+    setActiveDashboardSection('home')
     setGithubUsername('')
     setLeetcodeUrl('')
     setLinkedinUrl('')
@@ -672,7 +674,7 @@ function App() {
           href={screen === 'dashboard' ? '#dashboard' : '#home'}
           onClick={(event) => {
             event.preventDefault()
-            if (screen === 'dashboard') setActiveDashboardSection('overview')
+            if (screen === 'dashboard') setActiveDashboardSection('home')
             else startOver()
           }}
         >
@@ -913,6 +915,80 @@ function App() {
             </header>
 
             {storageNotice && <p className="mvp-storage-notice" role="status">{storageNotice}</p>}
+
+            {activeDashboardSection === 'home' && (
+              <section className="mvp-home-dashboard" aria-label="Campus Buddy home">
+                <div className="mvp-home-hero">
+                  <div>
+                    <span className="mvp-card-kicker">YOUR CAMPUS WORKSPACE</span>
+                    <h2>Good to see you, <span>@{readiness.github_username}</span>.</h2>
+                    <p>Continue from your latest snapshot and choose the next step that moves your career goal forward.</p>
+                  </div>
+                  <div className="mvp-home-readiness">
+                    <span>{readiness.level}</span>
+                    <strong>{readiness.score}</strong>
+                    <small>READINESS / 100</small>
+                  </div>
+                </div>
+
+                <div className="mvp-home-grid">
+                  <button className="mvp-home-card" onClick={() => setActiveDashboardSection('overview')} type="button">
+                    <span className="mvp-home-card-icon"><Target size={19} /></span>
+                    <span>
+                      <small>CAREER SNAPSHOT</small>
+                      <strong>Review your readiness</strong>
+                      <p>See skills, interests, GitHub signals, and next steps.</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                  <button className="mvp-home-card" onClick={() => setActiveDashboardSection('learning')} type="button">
+                    <span className="mvp-home-card-icon"><BookOpen size={19} /></span>
+                    <span>
+                      <small>PERSONALIZED LEARNING</small>
+                      <strong>Continue your roadmap</strong>
+                      <p>{roadmap ? 'Open or regenerate your learning plan.' : 'Create your four-week learning plan.'}</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                  <button className="mvp-home-card" onClick={() => setActiveDashboardSection('chat')} type="button">
+                    <span className="mvp-home-card-icon"><MessageCircle size={19} /></span>
+                    <span>
+                      <small>CAMPUS BUDDY ASSISTANT</small>
+                      <strong>Ask Buddy</strong>
+                      <p>Get help with any feature or next step.</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                  <button className="mvp-home-card" onClick={() => setActiveDashboardSection('peers')} type="button">
+                    <span className="mvp-home-card-icon"><Users size={19} /></span>
+                    <span>
+                      <small>PEER COMMUNITY</small>
+                      <strong>Explore collaborators</strong>
+                      <p>View complementary sample peer profiles.</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                  <button className="mvp-home-card" onClick={() => setActiveDashboardSection('mentors')} type="button">
+                    <span className="mvp-home-card-icon"><GraduationCap size={19} /></span>
+                    <span>
+                      <small>MENTOR GUIDANCE</small>
+                      <strong>Explore mentor matches</strong>
+                      <p>View sample mentors aligned to your interests.</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                  <button className="mvp-home-card" onClick={openPlacementDashboard} type="button">
+                    <span className="mvp-home-card-icon"><Check size={19} /></span>
+                    <span>
+                      <small>PLACEMENT READINESS</small>
+                      <strong>Practice and assess</strong>
+                      <p>Take a quiz or review a mock-interview answer.</p>
+                    </span>
+                    <ArrowRight size={17} />
+                  </button>
+                </div>
+              </section>
+            )}
 
             {activeDashboardSection === 'overview' && (
               <>
