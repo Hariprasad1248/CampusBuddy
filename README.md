@@ -69,6 +69,22 @@ Run the focused backend tests from the repository root with:
 python -m unittest discover -s backend -p "test_*.py"
 ```
 
+For local development, add the settings from `backend/.env.example` to
+`backend/.env`, preserving any existing secrets, and copy
+`frontend/.env.example` to `frontend/.env.local`. Set `PORT` and `FRONTEND_URL`
+in the backend environment, and `VITE_FRONTEND_PORT` and `VITE_API_BASE_URL`
+in the frontend environment. Keep local port values in these environment files,
+not in source code.
+
+Then run the backend from the repository root:
+
+```sh
+python backend/main.py
+```
+
+Use this entry point so the backend reads `PORT` from its environment; a bare
+`uvicorn main:app --reload` command uses Uvicorn's own default port instead.
+
 ## Deploy the API to Render
 
 For a new API service, create a Render Blueprint from this repository and use

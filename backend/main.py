@@ -3,6 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 import requests
+import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,7 +15,7 @@ load_dotenv()
 
 app = FastAPI(title="Campus Buddy API")
 
-allowed_origins = ["http://localhost:5174", "http://127.0.0.1:5174"]
+allowed_origins = []
 frontend_url = os.getenv("FRONTEND_URL")
 if frontend_url:
     allowed_origins.append(frontend_url)
@@ -432,3 +433,15 @@ def evaluate_mock_interview(req: MockInterviewRequest):
                 )
             }
         raise
+
+
+if __name__ == "__main__":
+    port = os.getenv("PORT")
+    if not port:
+        raise RuntimeError("Set PORT in the backend environment before starting the API.")
+
+    uvicorn.run(
+        app,
+        host="127.0.0.1",
+        port=int(port),
+    )
