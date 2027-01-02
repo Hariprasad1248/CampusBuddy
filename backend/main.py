@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import requests
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from google import genai
@@ -15,14 +15,19 @@ load_dotenv()
 
 app = FastAPI(title="Campus Buddy API")
 
-allowed_origins = []
+allowed_origins = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+}
 frontend_url = os.getenv("FRONTEND_URL")
 if frontend_url:
-    allowed_origins.append(frontend_url)
+    allowed_origins.add(frontend_url.rstrip("/"))
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=list(allowed_origins),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -30,6 +35,7 @@ app.add_middleware(
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
+
 
 class GoalRequest(BaseModel):
     target_role: str = Field(min_length=1, max_length=200)
@@ -121,13 +127,18 @@ def _profile_username(profile_url: str, host: str, prefix: str = "") -> str:
 
 
 def _github_json(url: str):
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "CampusBuddy-MVP",
+    }
+    github_token = os.getenv("GITHUB_TOKEN") or os.getenv("GITHUB_TOKEN_CAREER")
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
     try:
         response = requests.get(
             url,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "CampusBuddy-MVP",
-            },
+            headers=headers,
             timeout=(3, 8),
         )
     except requests.RequestException as error:
@@ -212,6 +223,11 @@ def _generate_ai_text(prompt: str) -> str:
 @app.get("/")
 def read_root():
     return {"status": "Campus Buddy Backend is running!"}
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @app.post("/api/readiness")
