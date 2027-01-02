@@ -131,7 +131,11 @@ def _github_json(url: str):
         "Accept": "application/vnd.github+json",
         "User-Agent": "CampusBuddy-MVP",
     }
-    github_token = os.getenv("GITHUB_TOKEN") or os.getenv("GITHUB_TOKEN_CAREER")
+    github_token = (
+        os.getenv("GITHUB_TOKEN_CAREER")
+        or os.getenv("GITHUB_TOKEN")
+        or ""
+    ).strip()
     if github_token:
         headers["Authorization"] = f"Bearer {github_token}"
 
